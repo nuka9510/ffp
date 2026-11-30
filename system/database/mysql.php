@@ -2,10 +2,17 @@
   namespace FFP\Database;
 
   class MySqlDriver extends \FFP\Implements\Database\Driver {
-    /** @var int[] */
-    private array $_version;
+    private string $_version;
 
     private bool $_sLock;
+
+    /**
+     * @var array{
+     *   'NOWAIT': boolean,
+     *   'SKIP LOCKED': boolean
+     * }
+     */
+    private array $_lockOption;
 
     public function __construct(\FFP\DTO\Database\Driver $config) {
       parent::__construct($config);
@@ -31,8 +38,8 @@
           };
 
           if (
-            $this->_sLock &&
-            isset($option)
+            isset($option) &&
+            $this->_lockOption[$option->value]
           ) {
             match ($option) {
               \FFP\Enums\Database\Mysql\Option::NOWAIT,
@@ -49,20 +56,33 @@
       $version = $this->_pdo->getAttribute(\PDO::ATTR_SERVER_VERSION);
 
       $this->_dbms = preg_match('/MariaDB/', $version) ? 'mariaDB' : 'mysql';
-      $this->_version = array_map(
-        function ($v) { return (int) $v; },
-        explode('.', preg_replace('/-MariaDB.+$/', '', $version))
-      );
+
+      $pattern = ($this->dbms === 'mariaDB')
+        ? '/^(?:5\.5\.5-(?=\d))?(\d+\.\d+\.\d+)/'
+        : '/^(\d+\.\d+\.\d+)/';
+
+      $this->_version = preg_match($pattern, $version, $matches) ? $matches[1] : '0.0.0';
     }
 
     private function ____setSLock(): void {
-      $this->_sLock = match ($this->_dbms) {
-        'mysql' => $this->_version[0] >= 8 &&
-                    $this->_version[1] >= 0,
-        'mariaDB' => $this->_version[0] >= 10 &&
-                      $this->_version[1] >= 6 &&
-                      $this->_version[2] >= 0,
-      };
+      switch ($this->dbms) {
+        case 'mysql':
+          $this->_sLock = version_compare($this->_version, '8.0.1', '>=');
+          $this->_lockOption = array(
+            'NOWAIT' => $this->sLock,
+            'SKIP LOCKED' => $this->sLock
+          );
+
+          break;
+        case 'mariaDB':
+          $this->_sLock = false;
+          $this->_lockOption = array(
+            'NOWAIT' => version_compare($this->_version, '10.3.0', '>='),
+            'SKIP LOCKED' => version_compare($this->_version, '10.6.0', '>=')
+          );
+
+          break;
+      }
     }
   }
 ?>
