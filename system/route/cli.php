@@ -5,13 +5,12 @@
   CONTAINER = new \League\Container\Container(),
   STRATEGY = new \League\Route\Strategy\ApplicationStrategy();
 
-  CONTAINER
-    ->add(\FFP\Core\Controller::class)
-    ->addArgument($app);
+  CONTAINER->addShared(\FFP\App::class, $app);
+  CONTAINER->delegate(new \League\Container\ReflectionContainer());
 
   STRATEGY->setContainer(CONTAINER);
 
   ROUTER->setStrategy(STRATEGY);
 
-  ROUTER->get('/__session_gc', function (\Psr\Http\Message\ServerRequestInterface $request) { session_gc(); });
+  ROUTER->get('/__session_gc', function () { session_gc(); });
 ?>

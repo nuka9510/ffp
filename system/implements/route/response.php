@@ -22,7 +22,7 @@
 
     public function goBack(?string $msg, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::FORBIDDEN): void {}
 
-    public function view(string $path, array $res = array(), bool $return = false): ?string { return null; }
+    public function view(string $path, array $res = array(), bool $return = false): string|\Psr\Http\Message\ResponseInterface { return new \Laminas\Diactoros\Response(); }
 
     public function text(string $msg): void {}
 

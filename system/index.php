@@ -61,7 +61,15 @@
   if ($__flag) {
     $app = new \FFP\App($__is_cli, $__is_worker);
 
+    $__strategy = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(__DIR__.'/strategy'));
     $__route = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(__DIR__.'/route'));
+
+    foreach ($__strategy as $si => $s) {
+      if (
+        $s->isFile() &&
+        $s->getExtension() === 'php'
+      ) { require_once($s->getPathname()); }
+    }
 
     foreach ($__route as $ri => $r) {
       if (
@@ -74,6 +82,7 @@
       require_once(__DIR__.'/../routes/cli.php');
     } else { require_once(__DIR__.'/../routes/http.php'); }
 
+    unset($__strategy);
     unset($__route);
     unset($__is_cli);
     unset($__is_worker);

@@ -49,7 +49,7 @@
       file_put_contents('php://output', $html);
     }
 
-    public function view(string $path, array $res = array(), bool $return = false): ?string {
+    public function view(string $path, array $res = array(), bool $return = false): string|\Psr\Http\Message\ResponseInterface {
       $this->_path = "{$_SERVER['DOCUMENT_ROOT']}/views/{$path}.php";
 
       unset($path);
@@ -69,6 +69,8 @@
       ob_end_clean();
 
       if (!$return) {
+        $response = new \Laminas\Diactoros\Response();
+
         http_response_code(\FFP\Enums\Response\Status::OK->value);
 
         $this->____headerApp();
@@ -76,9 +78,9 @@
 
         header("Content-Type: text/html; charset={$this->context->charset}");
 
-        file_put_contents('php://output', $view);
+        $response->getBody()->write($view);
 
-        return null;
+        return $response;
       } else { return $view; }
     }
 

@@ -14,7 +14,7 @@
 
     public function goBack(?string $msg, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::FORBIDDEN): void;
 
-    public function view(string $path, array $res = array(), bool $return = false): ?string;
+    public function view(string $path, array $res = array(), bool $return = false): string|\Psr\Http\Message\ResponseInterface;
 
     public function text(string $msg): void;
 

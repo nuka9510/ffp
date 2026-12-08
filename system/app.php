@@ -10,6 +10,8 @@
    * @property-read string $charset
    * @property-read bool $xss
    * @property-read array<string,mixed> $env
+   * @property-read ?\Psr\Http\Message\ServerRequestInterface $request
+   * @property-read \Twig\Environment $twig
    * @property-read bool $isBoot
    */
   class App {
