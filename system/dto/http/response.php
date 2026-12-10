@@ -4,39 +4,56 @@
   /**
    * @property-read \FFP\App $context
    * @property-read array<string,bool>[] $headers
+   * @property-read ?\FFP\Interfaces\Response\Error $error
    */
   class Response extends \FFP\Implements\Route\Response {
-    /**
-     * @var array<string,bool>[]
-     */
-    private array $_headers = array();
-
     private string $_path;
 
     public function __get(string $name) {
       return match ($name) {
         'context' => parent::__get('context'),
-        'headers' => $this->_headers,
+        'headers' => parent::__get('headers'),
+        'error' => parent::__get('error'),
         default => null,
       };
     }
 
-    public function setHeader(string $header, bool $replace = true): void { array_push($this->_headers, array($header, $replace)); }
+    public function redirect(string $path, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::SEE_OTHER): \Psr\Http\Message\ResponseInterface { return isset($this->error) ? $this->__error() : $this->__redirect($path, $status); }
 
-    public function redirect(string $path, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::SEE_OTHER): void {
-      http_response_code($status->value);
+    public function goBack(?string $msg, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::FORBIDDEN): \Psr\Http\Message\ResponseInterface { return isset($this->error) ? $this->__error() : $this->__goBack($msg, $status); }
 
-      header("Location: {$path}");
+    public function view(string $path, array $res = array(), bool $return = false): string|\Psr\Http\Message\ResponseInterface { return isset($this->error) ? $this->__error() : $this->__view($path, $res, $return); }
+
+    public function text(string $msg): \Psr\Http\Message\ResponseInterface { return isset($this->error) ? $this->__error() : $this->__text($msg); }
+
+    public function json(array $res = array()): \Psr\Http\Message\ResponseInterface { return isset($this->error) ? $this->__error() : $this->__json($res); }
+
+    public function file(string $path, bool $attach = false, ?string $fileName = null): \Psr\Http\Message\ResponseInterface {
+      if (
+        !is_file($path) ||
+        !is_readable($path)
+      ) { $this->setError(new \FFP\Errors\Response\NotFound('File not found.')); }
+
+      return isset($this->error) ? $this->__error() : $this->__file($path, $attach, $fileName);
     }
 
-    public function goBack(?string $msg, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::FORBIDDEN): void {
-      http_response_code($status->value);
+    private function __error(): \Psr\Http\Message\ResponseInterface {
+      return new \Laminas\Diactoros\Response\TextResponse(
+        $this->error->getMessage(),
+        $this->error->status->value,
+        $this->headers
+      );
+    }
 
-      $this->____headerApp();
-      $this->____headerRes();
+    private function __redirect(string $path, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::SEE_OTHER): \Psr\Http\Message\ResponseInterface {
+      return new \Laminas\Diactoros\Response\RedirectResponse(
+        new \Laminas\Diactoros\Uri($path),
+        $status->value,
+        $this->headers
+      );
+    }
 
-      header("Content-Type: text/html; charset={$this->context->charset}");
-
+    private function __goBack(?string $msg, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::FORBIDDEN): \Psr\Http\Message\ResponseInterface {
       $html = '<script>';
 
       if ($msg !== null) { $html .= 'alert(\''.addslashes($msg).'\');'; }
@@ -46,10 +63,16 @@
         </script>
       ";
 
-      file_put_contents('php://output', $html);
+      $this->setHeader('Content-Type', "text/html; charset={$this->context->charset}");
+
+      return new \Laminas\Diactoros\Response\HtmlResponse(
+        $html,
+        $status->value,
+        $this->headers
+      );
     }
 
-    public function view(string $path, array $res = array(), bool $return = false): string|\Psr\Http\Message\ResponseInterface {
+    private function __view(string $path, array $res = array(), bool $return = false): string|\Psr\Http\Message\ResponseInterface {
       $this->_path = "{$_SERVER['DOCUMENT_ROOT']}/views/{$path}.php";
 
       unset($path);
@@ -69,122 +92,53 @@
       ob_end_clean();
 
       if (!$return) {
-        $response = new \Laminas\Diactoros\Response();
+        $this->setHeader('Content-Type', "text/html; charset={$this->context->charset}");
 
-        http_response_code(\FFP\Enums\Response\Status::OK->value);
-
-        $this->____headerApp();
-        $this->____headerRes();
-
-        header("Content-Type: text/html; charset={$this->context->charset}");
-
-        $response->getBody()->write($view);
-
-        return $response;
+        return new \Laminas\Diactoros\Response\HtmlResponse(
+          $view,
+          \FFP\Enums\Response\Status::OK->value,
+          $this->headers
+        );
       } else { return $view; }
     }
 
-    public function text(string $msg): void {
-      http_response_code(\FFP\Enums\Response\Status::OK->value);
+    private function __text(string $msg): \Psr\Http\Message\ResponseInterface {
+      $this->setHeader('Content-Type', "text/plain; charset={$this->context->charset}");
 
-      $this->____headerApp();
-      $this->____headerRes();
-
-      header("Content-Type: text/plain; charset={$this->context->charset}");
-
-      file_put_contents('php://output', $msg);
+      return new \Laminas\Diactoros\Response\TextResponse(
+        $msg,
+        \FFP\Enums\Response\Status::OK->value,
+        $this->headers
+      );
     }
 
-    public function json(array $res = array()): void {
-      http_response_code(\FFP\Enums\Response\Status::OK->value);
+    private function __json(array $res = array()): \Psr\Http\Message\ResponseInterface {
+      $this->setHeader('Content-Type', "application/json; charset={$this->context->charset}");
 
-      $this->____headerApp();
-      $this->____headerRes();
-
-      header("Content-Type: application/json; charset={$this->context->charset}");
-
-      file_put_contents('php://output', json_encode($res, JSON_UNESCAPED_UNICODE));
+      return new \Laminas\Diactoros\Response\JsonResponse(
+        $res,
+        \FFP\Enums\Response\Status::OK->value,
+        $this->headers,
+        \Laminas\Diactoros\Response\JsonResponse::DEFAULT_JSON_FLAGS | JSON_UNESCAPED_UNICODE
+      );
     }
 
-    public function file(string $path, bool $attach = false, ?string $fileName = null): void {
-      if (!isset($path)) {
-        $this->error(new \FFP\Errors\Response\NotFound('File not found.'));
-
-        return;
-      }
-
-      $this->____headerApp();
-      $this->____headerRes();
-
-      header("Content-Length: ".filesize($path).";");
+    private function __file(string $path, bool $attach = false, ?string $fileName = null): \Psr\Http\Message\ResponseInterface {
+      $this->setHeader('Content-Length', strval(filesize($path)));
 
       if ($attach) {
-        $ext = array_slice(explode('.', $path), -1, 1)[0];
+        $ext = pathinfo($path, PATHINFO_EXTENSION);
+        $name = rawurlencode($fileName ?? strval(time())).(($ext !== '') ? ".{$ext}" : '');
 
-        header("Content-Disposition: attachment; filename*={$this->context->charset}''".rawurlencode(isset($fileName) ? $fileName : time()).".{$ext}");
-        header("Content-Type: application/octet-stream;");
-      } else { header("Content-Type: ".mime_content_type($path).";"); }
+        $this->setHeader('Content-Disposition', "attachment; filename*={$this->context->charset}''{$name}");
+        $this->setHeader('Content-Type', 'application/octet-stream');
+      } else { $this->setHeader('Content-Type', mime_content_type($path) ?: 'application/octet-stream'); }
 
-      readfile($path);
+      return new \Laminas\Diactoros\Response(
+        new \Laminas\Diactoros\Stream($path, 'rb'),
+        \FFP\Enums\Response\Status::OK->value,
+        $this->headers
+      );
     }
-
-    public function error(\FFP\Interfaces\Response\Error $error): void {
-      // http_response_code($error->status->value);
-
-      // if ($error::class === \FFP\Errors\Response\MethodNotAllowed::class) { header('Allow: '.implode(', ', array_map(function ($m) { return $m->value; }, \FFP\Enums\Response\Method::cases()))); }
-
-      // match ($error->type) {
-      //   \FFP\Enums\Response\Error::HTML => $this->____errorView($error),
-      //   \FFP\Enums\Response\Error::TEXT => $this->____errorText($error),
-      // };
-    }
-
-    private function ____headerApp() {
-      foreach ($this->context->env['headers'] as $hi => $h) { header($h[0], $h[1] ?? true); }
-    }
-
-    private function ____headerRes() {
-      foreach ($this->_headers as $hi => $h) { header($h[0], $h[1]); }
-    }
-
-    // private function ____errorView(\FFP\Interfaces\Http\Error $error) {
-    //   $this->_path = "{$_SERVER['DOCUMENT_ROOT']}/views/errors/{$error->status->value}.php";
-
-    //   if (!file_exists($this->_path)) {
-    //     unset($this->_path);
-
-    //     return $this->____errorText($error);
-    //   }
-
-    //   ob_start();
-
-    //   $res = array('message' => $error->getMessage());
-
-    //   extract($res, EXTR_SKIP);
-
-    //   try {
-    //     include($this->_path);
-
-    //     unset($this->_path);
-    //   } catch (\Throwable $th) { \FFP\Logger::error($th->getMessage()); }
-
-    //   $view = ob_get_contents();
-
-    //   ob_end_clean();
-
-    //   $this->____headerApp();
-
-    //   header("Content-Type: text/html; charset={$this->context->charset}");
-
-    //   file_put_contents('php://output', $view);
-    // }
-
-    // private function ____errorText(\FFP\Interfaces\Http\Error $error) {
-    //   $this->____headerApp();
-
-    //   header("Content-Type: text/plain; charset={$this->context->charset}");
-
-    //   file_put_contents('php://output', $error->getMessage());
-    // }
   }
 ?>

@@ -140,26 +140,22 @@
       $this->____sessionStart();
       $this->____DBDriverRefresh();
 
-      try {
-        $this->_request = \Laminas\Diactoros\ServerRequestFactory::fromGlobals($_SERVER, $_GET, $_POST, $_COOKIE, $_FILES);
+      $this->_request = \Laminas\Diactoros\ServerRequestFactory::fromGlobals($_SERVER, $_GET, $_POST, $_COOKIE, $_FILES);
 
-        $match = Route\Http\ROUTER->match($this->_request);
+      $match = Route\Http\ROUTER->match($this->_request);
 
-        $response = match ($match->getStatus()) {
-          \League\Route\MatchStatus::Found => Route\Http\ROUTER->dispatch($this->_request),
-          \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this, $match),
-          \League\Route\MatchStatus::MethodNotAllowed => $this->_handleMethodNotAllowed->invoke($this, $match),
-          \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this, $match),
-        };
-      } catch (\Throwable $th) {
+      $response = match ($match->getStatus()) {
+        \League\Route\MatchStatus::Found => Route\Http\ROUTER->dispatch($this->_request),
+        \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this, $match),
+        \League\Route\MatchStatus::MethodNotAllowed => $this->_handleMethodNotAllowed->invoke($this, $match),
+        \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this, $match),
+      };
 
-      } finally {
-        $this->____DBDriverReset();
+      $this->____DBDriverReset();
 
-        $this->_request = null;
+      $this->_request = null;
 
-        session_write_close();
-      }
+      session_write_close();
     }
 
     private function ____sessionStart() {
