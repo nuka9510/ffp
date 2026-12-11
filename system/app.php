@@ -128,9 +128,11 @@
       try {
 
       } catch (\Throwable $th) {
-        \FFP\Logger::error($th->getMessage());
+        \FFP\Logger::error(strval($th));
       } finally {
         $this->____DBDriverReset();
+
+        $this->_request = null;
 
         session_write_close();
       }

@@ -25,6 +25,32 @@
 
     public function getParams(): array { return array(); }
 
+    public function getReferer(): ?string {
+      $server = $this->_request->getServerParams();
+
+      $referer = $server['HTTP_REFERER'] ?? null;
+
+      if (isset($referer)) {
+        $host = parse_url($referer, PHP_URL_HOST);
+        $port = parse_url($referer, PHP_URL_PORT);
+        $path = $this->____convertPath(parse_url($referer, PHP_URL_PATH) ?? '');
+
+        $port = isset($port) ? ":{$port}" : '';
+
+        if ($path !== '') { $path = "/{$path}"; }
+
+        $referer = "{$host}{$port}{$path}";
+      }
+
+      return $referer;
+    }
+
+    public function getClientIp(): ?string {
+      $server = $this->_request->getServerParams();
+
+      return $server['HTTP_X_FORWARDED_FOR'] ?? $server['REMOTE_ADDR'] ?? null;
+    }
+
     public function getServerParams(): array { return $this->_request->getServerParams(); }
 
     public function getCookieParams(): array { return $this->_request->getCookieParams(); }
@@ -84,5 +110,7 @@
     public function getBody(): \Psr\Http\Message\StreamInterface { return $this->_request->getBody(); }
 
     public function withBody(\Psr\Http\Message\StreamInterface $body): \Psr\Http\Message\MessageInterface { return $this->_request->withBody($body); }
+
+    protected function ____convertPath(string $path): string { return preg_replace('/^\/|\/$/', '', $path); }
   }
 ?>

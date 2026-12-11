@@ -38,6 +38,8 @@
     }
 
     private function __error(): \Psr\Http\Message\ResponseInterface {
+      \FFP\Logger::error(strval($this->error));
+
       return new \Laminas\Diactoros\Response\TextResponse(
         $this->error->getMessage(),
         ($this->error->status ?? \FFP\Enums\Response\Status::INTERNAL_SERVER_ERROR)->value,

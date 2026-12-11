@@ -9,5 +9,9 @@
     public function __construct(\FFP\App $app);
 
     public function getParams(): array;
+
+    public function getReferer(): ?string;
+
+    public function getClientIp(): ?string;
   }
 ?>
