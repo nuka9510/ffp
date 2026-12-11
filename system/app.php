@@ -1,11 +1,10 @@
 <?php
   namespace FFP;
 
-  use \FFP\Route;
-
   /**
    * @property-read bool $isCli
    * @property-read bool $isWorker
+   * @property-read array $argv
    * @property-read ?string $profile
    * @property-read string $charset
    * @property-read bool $xss
@@ -18,6 +17,8 @@
     private bool $_isCli;
 
     private bool $_isWorker;
+
+    private array $_argv;
 
     /**
      * @var array<string,\FFP\Interfaces\Database\Driver>
@@ -59,6 +60,7 @@
       return match ($name) {
         'isCli' => $this->_isCli,
         'isWorker' => $this->_isWorker,
+        'argv' => $this->_argv,
         'profile' => $this->_profile,
         'charset' => $this->_charset,
         'xss' => $this->_xss,
@@ -70,9 +72,10 @@
       };
     }
 
-    public function __construct(bool $isCli, bool $isWorker) {
+    public function __construct(bool $isCli, bool $isWorker, array $argv) {
       $this->_isCli = $isCli;
       $this->_isWorker = $isWorker;
+      $this->_argv = $argv;
     }
 
     public function boot() {
@@ -122,13 +125,31 @@
     public function setHandleConditionNotMet(callable $handle) { $this->_handleConditionNotMet = new \ReflectionFunction($handle); }
 
     private function ____cliHandle() {
-      $this->____sessionStart();
-      $this->____DBDriverRefresh();
-
       try {
+        $this->____sessionStart();
+        $this->____DBDriverRefresh();
 
+        $uri = new \Laminas\Diactoros\Uri('/'.ltrim($_SERVER['argv'][1] ?? '/', '/'));
+        $query = array();
+
+        if ($uri->getQuery() !== '') { parse_str($uri->getQuery(), $query); }
+
+        $request = new \Laminas\Diactoros\ServerRequest($_SERVER, array(), $uri, 'GET', 'php://input', array(), array(), $query);
+
+        Logger::info("CLI {$request->getUri()}", $this->_argv);
+
+        $match = Route\Cli\ROUTER->match($request);
+
+        $this->_request = $request;
+
+        match ($match->getStatus()) {
+          \League\Route\MatchStatus::Found => Route\Cli\ROUTER->dispatch($this->_request),
+          \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this, $match),
+          \League\Route\MatchStatus::MethodNotAllowed => $this->_handleMethodNotAllowed->invoke($this, $match),
+          \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this, $match),
+        };
       } catch (\Throwable $th) {
-        \FFP\Logger::error(strval($th));
+        Logger::error(strval($th));
       } finally {
         $this->____DBDriverReset();
 
@@ -139,17 +160,19 @@
     }
 
     private function ____httpHandle() {
-      $this->____sessionStart();
-      $this->____DBDriverRefresh();
-
-      $request = \Laminas\Diactoros\ServerRequestFactory::fromGlobals($_SERVER, $_GET, $_POST, $_COOKIE, $_FILES);
-      $response = null;
-
-      $match = Route\Http\ROUTER->match($request);
-
-      $this->_request = $request;
-
       try {
+        $this->____sessionStart();
+        $this->____DBDriverRefresh();
+
+        $request = \Laminas\Diactoros\ServerRequestFactory::fromGlobals($_SERVER, $_GET, $_POST, $_COOKIE, $_FILES);
+        $response = null;
+
+        Logger::info("{$request->getMethod()} {$request->getUri()}");
+
+        $match = Route\Http\ROUTER->match($request);
+
+        $this->_request = $request;
+
         $response = match ($match->getStatus()) {
           \League\Route\MatchStatus::Found => Route\Http\ROUTER->dispatch($this->_request),
           \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this, $match),
@@ -157,7 +180,7 @@
           \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this, $match),
         };
       } catch (\Throwable $th) {
-        \FFP\Logger::error(strval($th));
+        Logger::error(strval($th));
 
         if ($th instanceof \FFP\Interfaces\Response\Error) {
           $response = new \Laminas\Diactoros\Response\TextResponse(
@@ -191,7 +214,7 @@
             ) {
               $this->_emmiter['stream']->emit($response);
             } else { $this->_emmiter['body']->emit($response); }
-          } catch (\Throwable $th) { \FFP\Logger::error(strval($th)); }
+          } catch (\Throwable $th) { Logger::error(strval($th)); }
         }
       }
     }

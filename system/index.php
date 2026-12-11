@@ -8,22 +8,22 @@
 
   $__is_cli = (PHP_SAPI === 'cli');
   $__is_worker = boolval($_SERVER['FRANKENPHP_WORKER'] ?? null);
+  $__argv = array();
 
   if ($__is_cli) {
-    $__argv = array();
-
-    foreach ($_SERVER['argv'] as $vi => $v) {
+    foreach ($_SERVER['argv'] ?? array() as $vi => $v) {
       if ($vi <= 1) { continue; }
 
-      preg_match('/^--(?P<key>[^=]+)=(?P<value>.+)$/', $v, $matches);
-
-      $__argv[$matches['key']] = $matches['value'];
+      if (preg_match('/^--(?P<key>[^=]+)=(?P<value>.*)$/', $v, $matches)) {
+        $__argv[$matches['key']] = ($matches['value'] !== '') ? $matches['value'] : null;
+      } else if (preg_match('/^--(?P<key>[^=]+)$/', $v, $matches)) {
+        $__argv[$matches['key']] = true;
+      }
     }
 
-    $__dotenv = \Dotenv\Dotenv::createImmutable($_SERVER['DOCUMENT_ROOT'], $__argv['env'] ?? null);
+    $__dotenv = \Dotenv\Dotenv::createImmutable($_SERVER['DOCUMENT_ROOT'], is_string($__argv['env'] ?? null) ? $__argv['env'] : null);
     $__dotenv->load();
 
-    unset($__argv);
     unset($__dotenv);
   }
 
@@ -59,7 +59,7 @@
   }
 
   if ($__flag) {
-    $app = new \FFP\App($__is_cli, $__is_worker);
+    $app = new \FFP\App($__is_cli, $__is_worker, $__argv);
 
     $__strategy = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(__DIR__.'/strategy'));
     $__route = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(__DIR__.'/route'));
@@ -86,6 +86,7 @@
     unset($__route);
     unset($__is_cli);
     unset($__is_worker);
+    unset($__argv);
 
     try {
       require_once(__DIR__.'/../index.php');

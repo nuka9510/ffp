@@ -3,14 +3,20 @@
 
   const ROUTER = new \League\Route\Router(),
   CONTAINER = new \League\Container\Container(),
-  STRATEGY = new \League\Route\Strategy\ApplicationStrategy();
+  CLI_STRATEGY = new \FFP\Strategy\CliStrategy();
 
   CONTAINER->addShared(\FFP\App::class, $app);
   CONTAINER->delegate(new \League\Container\ReflectionContainer());
 
-  STRATEGY->setContainer(CONTAINER);
+  CLI_STRATEGY->setContainer(CONTAINER);
 
-  ROUTER->setStrategy(STRATEGY);
+  ROUTER->setStrategy(CLI_STRATEGY);
 
-  ROUTER->get('/__session_gc', function () { session_gc(); });
+  ROUTER->get(
+    '/__session_gc',
+    function (\Psr\Http\Message\ServerRequestInterface $request) {
+      session_gc();
+      session_destroy();
+    }
+  );
 ?>
