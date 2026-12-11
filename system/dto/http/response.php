@@ -3,7 +3,7 @@
 
   /**
    * @property-read \FFP\App $context
-   * @property-read array<string,bool>[] $headers
+   * @property-read array<string,string|string[]> $headers
    * @property-read ?\FFP\Interfaces\Response\Error $error
    */
   class Response extends \FFP\Implements\Route\Response {
@@ -40,7 +40,7 @@
     private function __error(): \Psr\Http\Message\ResponseInterface {
       return new \Laminas\Diactoros\Response\TextResponse(
         $this->error->getMessage(),
-        $this->error->status->value,
+        ($this->error->status ?? \FFP\Enums\Response\Status::INTERNAL_SERVER_ERROR)->value,
         $this->headers
       );
     }

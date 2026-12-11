@@ -3,7 +3,7 @@
 
   /**
    * @property-read \FFP\App $context
-   * @property-read array<string,bool>[] $headers
+   * @property-read array<string,string|string[]> $headers
    * @property-read ?\FFP\Interfaces\Response\Error $error
    */
   abstract class Response implements \FFP\Interfaces\Route\Response {

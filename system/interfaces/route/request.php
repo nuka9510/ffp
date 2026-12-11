@@ -3,16 +3,11 @@
 
   /**
    * @property-read \FFP\App $context
-   * @property-read ?\FFP\Enums\Route\Method $method
-   * @property-read ?string $scheme
-   * @property-read ?string $host
-   * @property-read string $path
-   * @property-read ?string $query
-   * @property-read string[] $paths
-   * @property-read ?string $referer
-   * @property-read ?string $clientIp
+   * @property-read \Psr\Http\Message\ServerRequestInterface $request
    */
-  interface Request {
+  interface Request extends \Psr\Http\Message\ServerRequestInterface {
     public function __construct(\FFP\App $app);
+
+    public function getParams(): array;
   }
 ?>

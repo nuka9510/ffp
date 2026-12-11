@@ -16,13 +16,7 @@
     private array $_params;
 
     /**
-     * @var array<string,array{
-     *   name: string|string[],
-     *   type: string|string[],
-     *   tmp_name: string|string[],
-     *   error: int|int[],
-     *   size: int|int[]
-     * }>
+     * @var array<string,\Psr\Http\Message\UploadedFileInterface|\Psr\Http\Message\UploadedFileInterface[]>
      */
     private array $_files;
 
@@ -43,8 +37,8 @@
       $this->_response = $app->isCli
         ? new \FFP\DTO\Cli\Response($app)
         : new \FFP\DTO\Http\Response($app);
-      $this->_params = $this->_request->method->getParams();
-      $this->_files = $_FILES;
+      $this->_params = $this->_request->getParams();
+      $this->_files = $this->_request->getUploadedFiles();
     }
 
     protected function xssEscape(string $arg): string { return htmlspecialchars($arg, ENT_QUOTES | ENT_HTML5); }
@@ -52,7 +46,7 @@
     protected function xssUnescape(string $arg): string { return htmlspecialchars_decode($arg, ENT_QUOTES | ENT_HTML5); }
 
     protected function getParam(string $key, ?\FFP\Enums\Val\Type $type = null, mixed $default = null, ?bool $xss = null): mixed {
-      $param = $this->_params[$key];
+      $param = $this->_params[$key] ?? null;
 
       if (is_array($param)) {
         $this->____getParamArr($param, $type, $default, $xss);
@@ -62,15 +56,9 @@
     }
 
     /**
-     * @return null|array<string,array{
-     *   name: string|string[],
-     *   type: string|string[],
-     *   tmp_name: string|string[],
-     *   error: int|int[],
-     *   size: int|int[]
-     * }>
+     * @return null|\Psr\Http\Message\UploadedFileInterface|\Psr\Http\Message\UploadedFileInterface[]
      */
-    protected function getFile(string $key): null|array { return $this->_files[$key]; }
+    protected function getFile(string $key): null|array|\Psr\Http\Message\UploadedFileInterface { return $this->_files[$key] ?? null; }
 
     /**
      * @template T of \FFP\Core\Model
@@ -94,16 +82,16 @@
       }
     }
 
-    private function ____convertParam(?string &$param, ?\FFP\Enums\Val\Type $type, mixed $default, ?bool $xss): void {
-      if (
-        isset($default) &&
-        !isset($param)
-      ) { $param = $default; }
-
+    private function ____convertParam(mixed &$param, ?\FFP\Enums\Val\Type $type, mixed $default, ?bool $xss): void {
       if (
         isset($param) &&
         isset($type)
       ) { $param = $type->setType($param); }
+
+      if (
+        isset($default) &&
+        !isset($param)
+      ) { $param = isset($type) ? $type->setType($default) : $default; }
 
       if (is_string($param)) {
         if (!is_bool($xss)) { $xss = $this->_context->xss; }

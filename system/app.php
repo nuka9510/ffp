@@ -39,6 +39,14 @@
 
     private \Twig\Environment $_twig;
 
+    /**
+     * @var array{
+     *   'body': \Laminas\HttpHandlerRunner\Emitter\SapiEmitter,
+     *   'stream': \Laminas\HttpHandlerRunner\Emitter\SapiStreamEmitter
+     * }
+     */
+    private array $_emmiter;
+
     private \ReflectionFunction $_handleNotFound;
 
     private \ReflectionFunction $_handleMethodNotAllowed;
@@ -77,29 +85,21 @@
       $this->_env = $GLOBALS['env'] ?? array();
       $this->_request = null;
       $this->_twig = new \Twig\Environment(new \Twig\Loader\FilesystemLoader(__DIR__.'/../views'));
+      $this->_emmiter = array(
+        'body' => new \Laminas\HttpHandlerRunner\Emitter\SapiEmitter(),
+        'stream' => new \Laminas\HttpHandlerRunner\Emitter\SapiStreamEmitter()
+      );
 
       if (!isset($this->_handleNotFound)) {
-        $this->setHandleNotFound(function (App $app, \League\Route\MatchResult $match) {
-          \FFP\Logger::error('Route not found. path: /'.ltrim($app->_request->getUri()->getPath(), '/'));
-
-          throw new \FFP\Errors\Response\NotFound();
-        });
+        $this->setHandleNotFound(function (App $app, \League\Route\MatchResult $match) { throw new \FFP\Errors\Response\NotFound('Route not found. path: /'.ltrim($app->_request->getUri()->getPath(), '/')); });
       }
 
       if (!isset($this->_handleMethodNotAllowed)) {
-        $this->setHandleMethodNotAllowed(function (App $app, \League\Route\MatchResult $match) {
-          \FFP\Logger::error('Method not Allowed. method: '.$app->_request->getMethod().' path: /'.ltrim($app->_request->getUri()->getPath(), '/'));
-
-          throw new \FFP\Errors\Response\MethodNotAllowed();
-        });
+        $this->setHandleMethodNotAllowed(function (App $app, \League\Route\MatchResult $match) { throw new \FFP\Errors\Response\MethodNotAllowed('Method not Allowed. method: '.$app->_request->getMethod().' path: /'.ltrim($app->_request->getUri()->getPath(), '/')); });
       }
 
       if (!isset($this->_handleConditionNotMet)) {
-        $this->setHandleConditionNotMet(function (App $app, \League\Route\MatchResult $match) {
-          \FFP\Logger::error('Condition not Met. uri: '.$app->_request->getUri()->__toString());
-
-          throw new \FFP\Errors\Response\NotFound();
-        });
+        $this->setHandleConditionNotMet(function (App $app, \League\Route\MatchResult $match) { throw new \FFP\Errors\Response\NotFound('Condition not Met. uri: '.$app->_request->getUri()->__toString()); });
       }
 
       $this->_isBoot = true;
@@ -140,22 +140,58 @@
       $this->____sessionStart();
       $this->____DBDriverRefresh();
 
-      $this->_request = \Laminas\Diactoros\ServerRequestFactory::fromGlobals($_SERVER, $_GET, $_POST, $_COOKIE, $_FILES);
+      $request = \Laminas\Diactoros\ServerRequestFactory::fromGlobals($_SERVER, $_GET, $_POST, $_COOKIE, $_FILES);
+      $response = null;
 
-      $match = Route\Http\ROUTER->match($this->_request);
+      $match = Route\Http\ROUTER->match($request);
 
-      $response = match ($match->getStatus()) {
-        \League\Route\MatchStatus::Found => Route\Http\ROUTER->dispatch($this->_request),
-        \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this, $match),
-        \League\Route\MatchStatus::MethodNotAllowed => $this->_handleMethodNotAllowed->invoke($this, $match),
-        \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this, $match),
-      };
+      $this->_request = $request;
 
-      $this->____DBDriverReset();
+      try {
+        $response = match ($match->getStatus()) {
+          \League\Route\MatchStatus::Found => Route\Http\ROUTER->dispatch($this->_request),
+          \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this, $match),
+          \League\Route\MatchStatus::MethodNotAllowed => $this->_handleMethodNotAllowed->invoke($this, $match),
+          \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this, $match),
+        };
+      } catch (\Throwable $th) {
+        \FFP\Logger::error(strval($th));
 
-      $this->_request = null;
+        if ($th instanceof \FFP\Interfaces\Response\Error) {
+          $response = new \Laminas\Diactoros\Response\TextResponse(
+            $th->getMessage(),
+            ($th->status ?? \FFP\Enums\Response\Status::INTERNAL_SERVER_ERROR)->value,
+            $this->env['headers'] ?? array()
+          );
+        } else {
+          $response = new \Laminas\Diactoros\Response\TextResponse(
+            '',
+            \FFP\Enums\Response\Status::INTERNAL_SERVER_ERROR->value,
+            $this->env['headers'] ?? array()
+          );
+        }
+      } finally {
+        $this->____DBDriverReset();
 
-      session_write_close();
+        $this->_request = null;
+
+        session_write_close();
+
+        if (isset($response)) {
+          try {
+            $body = $response->getBody();
+
+            if (
+              $response->hasHeader('Content-Range') ||
+              $response->hasHeader('Content-Disposition') ||
+              $body->getMetadata('wrapper_type') === 'plainfile' ||
+              ($body->getSize() ?? 0) > 1048576
+            ) {
+              $this->_emmiter['stream']->emit($response);
+            } else { $this->_emmiter['body']->emit($response); }
+          } catch (\Throwable $th) { \FFP\Logger::error(strval($th)); }
+        }
+      }
     }
 
     private function ____sessionStart() {
