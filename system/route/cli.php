@@ -3,7 +3,7 @@
 
   const ROUTER = new \League\Route\Router(),
   CONTAINER = new \League\Container\Container(),
-  CLI_STRATEGY = new \FFP\Strategy\CliStrategy();
+  CLI_STRATEGY = new \FFP\Strategies\CliStrategy();
 
   CONTAINER->addShared(\FFP\App::class, $app);
   CONTAINER->delegate(new \League\Container\ReflectionContainer());

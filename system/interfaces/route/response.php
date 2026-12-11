@@ -4,14 +4,14 @@
   /**
    * @property-read \FFP\App $context
    * @property-read array<string,string|string[]> $headers
-   * @property-read ?\FFP\Interfaces\Response\Error $error
+   * @property-read ?\Throwable $error
    */
   interface Response {
     public function __construct(\FFP\App $app);
 
     public function setHeader(string $name, string $value, bool $replace = true): void;
 
-    public function setError(\FFP\Interfaces\Response\Error $error): void;
+    public function setError(\Throwable $error): void;
 
     public function redirect(string $path, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::SEE_OTHER): \Psr\Http\Message\ResponseInterface;
 

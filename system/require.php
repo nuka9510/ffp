@@ -6,6 +6,8 @@
   $__dto = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/dto'));
   $__database = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/database'));
   $__core = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/core'));
+  $__traits = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(__DIR__.'/traits'));
+  $__strategies = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(__DIR__.'/strategies'));
   $__utils = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../utils'));
   $__models = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../models'));
   $__controllers = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../controllers'));
@@ -80,6 +82,20 @@
     ) { require_once($c->getPathname()); }
   }
 
+  foreach ($__traits as $ti => $t) {
+    if (
+      $t->isFile() &&
+      $t->getExtension() === 'php'
+    ) { require_once($t->getPathname()); }
+  }
+
+  foreach ($__strategies as $si => $s) {
+    if (
+      $s->isFile() &&
+      $s->getExtension() === 'php'
+    ) { require_once($s->getPathname()); }
+  }
+
   unset($__interfaces);
   unset($__implements);
   unset($__errors);
@@ -90,4 +106,6 @@
   unset($__utils);
   unset($__models);
   unset($__controllers);
+  unset($__traits);
+  unset($__strategies);
 ?>

@@ -4,7 +4,7 @@
   /**
    * @property-read \FFP\App $context
    * @property-read array<string,string|string[]> $headers
-   * @property-read ?\FFP\Interfaces\Response\Error $error
+   * @property-read ?\Throwable $error
    */
   abstract class Response implements \FFP\Interfaces\Route\Response {
     private \FFP\App $_app;
@@ -14,7 +14,7 @@
      */
     private array $_headers;
 
-    private ?\FFP\Interfaces\Response\Error $_error;
+    private ?\Throwable $_error;
 
     public function __get(string $name) {
       return match ($name) {
@@ -54,7 +54,7 @@
       } else { $this->_headers[$name] = $value; }
     }
 
-    public function setError(\FFP\Interfaces\Response\Error $error): void { $this->_error = $error; }
+    public function setError(\Throwable $error): void { $this->_error = $error; }
 
     public function redirect(string $path, \FFP\Enums\Response\Status $status = \FFP\Enums\Response\Status::SEE_OTHER): \Psr\Http\Message\ResponseInterface { return new \Laminas\Diactoros\Response(); }
 

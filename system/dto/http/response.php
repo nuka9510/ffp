@@ -4,11 +4,9 @@
   /**
    * @property-read \FFP\App $context
    * @property-read array<string,string|string[]> $headers
-   * @property-read ?\FFP\Interfaces\Response\Error $error
+   * @property-read ?\Throwable $error
    */
   class Response extends \FFP\Implements\Route\Response {
-    private string $_path;
-
     public function __get(string $name) {
       return match ($name) {
         'context' => parent::__get('context'),
@@ -38,11 +36,15 @@
     }
 
     private function __error(): \Psr\Http\Message\ResponseInterface {
+      $status = \FFP\Enums\Response\Status::INTERNAL_SERVER_ERROR;
+
       \FFP\Logger::error(strval($this->error));
+
+      if ($this->error instanceof \FFP\Interfaces\Response\Error) { $status = $this->error->status ?? \FFP\Enums\Response\Status::INTERNAL_SERVER_ERROR; }
 
       return new \Laminas\Diactoros\Response\TextResponse(
         $this->error->getMessage(),
-        ($this->error->status ?? \FFP\Enums\Response\Status::INTERNAL_SERVER_ERROR)->value,
+        $status->value,
         $this->headers
       );
     }
@@ -75,23 +77,7 @@
     }
 
     private function __view(string $path, array $res = array(), bool $return = false): string|\Psr\Http\Message\ResponseInterface {
-      $this->_path = "{$_SERVER['DOCUMENT_ROOT']}/views/{$path}.php";
-
-      unset($path);
-
-      ob_start();
-
-      extract($res, EXTR_SKIP);
-
-      try {
-        include($this->_path);
-
-        unset($this->_path);
-      } catch (\Throwable $th) { \FFP\Logger::error($th->getMessage()); }
-
-      $view = ob_get_contents();
-
-      ob_end_clean();
+      $view = $this->context->twig->render(ltrim($path, '/').'.twig', $res);
 
       if (!$return) {
         $this->setHeader('Content-Type', "text/html; charset={$this->context->charset}");

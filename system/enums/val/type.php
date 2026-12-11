@@ -1,32 +1,26 @@
 <?php
   namespace FFP\Enums\Val;
 
-  enum Type: string {
-    case STRING = 'string';
-    case INT = 'int';
-    case INTEGER = 'integer';
-    case FLOAT = 'float';
-    case DOUBLE = 'double';
+  enum Type {
+    case STRING;
+    case INT;
+    case FLOAT;
+    case BOOL;
 
     public function setType(mixed $var): mixed {
       if ($this->____chkType($var)) {
         return match ($this) {
-          Type::FLOAT,
-          Type::DOUBLE => floatval($var),
+          Type::FLOAT => floatval($var),
           default => $var,
         };
       }
 
-      if (
-        is_string($var) &&
-        $this->____chkStrType($var)
-      ) {
+      if (is_string($var)) {
         return match ($this) {
           Type::STRING => $var,
-          Type::INT,
-          Type::INTEGER => intval($var),
-          Type::FLOAT,
-          Type::DOUBLE => floatval($var),
+          Type::INT => filter_var($var, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE),
+          Type::FLOAT => filter_var($var, FILTER_VALIDATE_FLOAT, FILTER_NULL_ON_FAILURE),
+          Type::BOOL => (trim($var) !== '') ? filter_var($var, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) : null,
         };
       } else { return null; }
     }
@@ -34,23 +28,10 @@
     private function ____chkType(mixed $var): bool {
       return match ($this) {
         Type::STRING => is_string($var),
-        Type::INT,
-        Type::INTEGER => is_int($var),
-        Type::FLOAT,
-        Type::DOUBLE => is_int($var) ||
+        Type::INT => is_int($var),
+        Type::FLOAT => is_int($var) ||
                         is_float($var),
-      };
-    }
-
-    private function ____chkStrType(string $var): bool {
-      return match ($this) {
-        Type::STRING => true,
-        Type::INT,
-        Type::INTEGER => is_numeric($var) &&
-                        $var == intval($var),
-        Type::FLOAT,
-        Type::DOUBLE => is_numeric($var) &&
-                        $var == floatval($var),
+        Type::BOOL => is_bool($var),
       };
     }
   }

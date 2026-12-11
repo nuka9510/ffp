@@ -15,6 +15,15 @@
       'gc_maxlifetime' => 1440,
       'gc_probability' => 1,
       'gc_divisor' => 100
+    ),
+    'template' => array(
+      'debug' => false,
+      'cache' => "{$_SERVER['DOCUMENT_ROOT']}/cache/twig",
+      'auto_reload' => null,
+      'strict_variables' => false,
+      'autoescape' => 'html',
+      'optimizations' => -1,
+      'use_yield' => false,
     )
   );
 ?>

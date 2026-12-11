@@ -1,13 +1,11 @@
 <?php
-  namespace FFP\Strategy;
+  namespace FFP\Traits;
 
   use League\Route\Route;
-  use League\Route\Strategy\ApplicationStrategy;
-  use Psr\Http\Message\ResponseInterface;
   use Psr\Http\Message\ServerRequestInterface;
 
-  class CliStrategy extends ApplicationStrategy {
-    public function invokeRouteCallable(Route $route, ServerRequestInterface $request): ResponseInterface {
+  trait Strategy {
+    protected function ____invokeCallable(Route $route, ServerRequestInterface $request): mixed {
       $callable = $route->getCallable($this->getContainer());
       $vars = $route->getVars();
 
@@ -15,7 +13,7 @@
         ? new \ReflectionMethod($callable[0], $callable[1])
         : new \ReflectionFunction($callable(...));
 
-      $args = [];
+      $args = array();
 
       foreach ($reflection->getParameters() as $param) {
         $name = $param->getName();
@@ -29,11 +27,19 @@
             $type->isBuiltin()
           ) {
             $value = match ($type->getName()) {
-              'int' => (int)$value,
-              'float' => (float)$value,
-              'bool' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
-              default => (string)$value,
+              'int' => \FFP\Enums\Val\Type::INT->setType($value),
+              'float' => \FFP\Enums\Val\Type::FLOAT->setType($value),
+              'bool' => \FFP\Enums\Val\Type::BOOL->setType($value),
+              default => \FFP\Enums\Val\Type::STRING->setType($value),
             };
+          }
+
+          if ($value === null) {
+            if ($param->isDefaultValueAvailable()) {
+              $value = $param->getDefaultValue();
+            } else if (!$param->allowsNull()) {
+              throw new \InvalidArgumentException("Invalid route parameter: {$name}");
+            }
           }
 
           $args[] = $value;
@@ -49,12 +55,9 @@
         } else { throw new \InvalidArgumentException("Missing route parameter: {$name}"); }
       }
 
-      $response = $reflection instanceof \ReflectionMethod
+      return $reflection instanceof \ReflectionMethod
         ? $reflection->invokeArgs($callable[0], $args)
         : $reflection->invokeArgs($args);
-
-      if (!$response instanceof ResponseInterface) { $response = new \Laminas\Diactoros\Response(); }
-
-      return $this->decorateResponse($response);
     }
   }
+?>

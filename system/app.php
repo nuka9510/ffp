@@ -5,12 +5,12 @@
    * @property-read bool $isCli
    * @property-read bool $isWorker
    * @property-read array $argv
+   * @property-read ?\Twig\Environment $twig
    * @property-read ?string $profile
    * @property-read string $charset
    * @property-read bool $xss
    * @property-read array<string,mixed> $env
    * @property-read ?\Psr\Http\Message\ServerRequestInterface $request
-   * @property-read \Twig\Environment $twig
    * @property-read bool $isBoot
    */
   class App {
@@ -19,6 +19,8 @@
     private bool $_isWorker;
 
     private array $_argv;
+
+    private ?\Twig\Environment $_twig;
 
     /**
      * @var array<string,\FFP\Interfaces\Database\Driver>
@@ -37,8 +39,6 @@
     private array $_env;
 
     private ?\Psr\Http\Message\ServerRequestInterface $_request;
-
-    private \Twig\Environment $_twig;
 
     /**
      * @var array{
@@ -61,12 +61,12 @@
         'isCli' => $this->_isCli,
         'isWorker' => $this->_isWorker,
         'argv' => $this->_argv,
+        'twig' => $this->_twig,
         'profile' => $this->_profile,
         'charset' => $this->_charset,
         'xss' => $this->_xss,
         'env' => $this->_env,
         'request' => $this->_request,
-        'twig' => $this->_twig,
         'isBoot' => $this->_isBoot,
         default => null,
       };
@@ -87,25 +87,26 @@
       $this->_xss = ($_SERVER['APP_XSS'] ?? 'off') === 'on';
       $this->_env = $GLOBALS['env'] ?? array();
       $this->_request = null;
-      $this->_twig = new \Twig\Environment(new \Twig\Loader\FilesystemLoader(__DIR__.'/../views'));
       $this->_emmiter = array(
         'body' => new \Laminas\HttpHandlerRunner\Emitter\SapiEmitter(),
         'stream' => new \Laminas\HttpHandlerRunner\Emitter\SapiStreamEmitter()
       );
 
       if (!isset($this->_handleNotFound)) {
-        $this->setHandleNotFound(function (App $app, \League\Route\MatchResult $match) { throw new \FFP\Errors\Response\NotFound('Route not found. path: /'.ltrim($app->_request->getUri()->getPath(), '/')); });
+        $this->setHandleNotFound(function (App $app) { throw new \FFP\Errors\Response\NotFound('Route not found. path: /'.ltrim($app->_request->getUri()->getPath(), '/')); });
       }
 
       if (!isset($this->_handleMethodNotAllowed)) {
-        $this->setHandleMethodNotAllowed(function (App $app, \League\Route\MatchResult $match) { throw new \FFP\Errors\Response\MethodNotAllowed('Method not Allowed. method: '.$app->_request->getMethod().' path: /'.ltrim($app->_request->getUri()->getPath(), '/')); });
+        $this->setHandleMethodNotAllowed(function (App $app) { throw new \FFP\Errors\Response\MethodNotAllowed('Method not Allowed. method: '.$app->_request->getMethod().' path: /'.ltrim($app->_request->getUri()->getPath(), '/')); });
       }
 
       if (!isset($this->_handleConditionNotMet)) {
-        $this->setHandleConditionNotMet(function (App $app, \League\Route\MatchResult $match) { throw new \FFP\Errors\Response\NotFound('Condition not Met. uri: '.$app->_request->getUri()->__toString()); });
+        $this->setHandleConditionNotMet(function (App $app) { throw new \FFP\Errors\Response\NotFound('Condition not Met. uri: '.$app->_request->getUri()->__toString()); });
       }
 
       $this->_isBoot = true;
+
+      $this->__initTwig();
     }
 
     public function requestHandle() {
@@ -123,6 +124,78 @@
     public function setHandleMethodNotAllowed(callable $handle) { $this->_handleMethodNotAllowed = new \ReflectionFunction($handle); }
 
     public function setHandleConditionNotMet(callable $handle) { $this->_handleConditionNotMet = new \ReflectionFunction($handle); }
+
+    private function __initTwig() {
+      if (!$this->_isCli) {
+        $this->_twig = new \Twig\Environment(
+          new \Twig\Loader\FilesystemLoader(__DIR__.'/../views'),
+          array_merge(
+            array('charset' => $this->_charset),
+            $this->_env['template'] ?? array()
+          )
+        );
+
+        $this->_twig->addFunction(
+          new \Twig\TwigFunction(
+            'server',
+            function (string $name, mixed $default = null): mixed {
+              $params = $this->_request->getServerParams();
+
+              return $params[$name] ?? $default;
+            }
+          )
+        );
+
+        $this->_twig->addFunction(
+          new \Twig\TwigFunction(
+            'session',
+            function (string $name, mixed $default = null): mixed { return $_SESSION[$name] ?? $default; }
+          )
+        );
+
+        $this->_twig->addFunction(
+          new \Twig\TwigFunction(
+            'header',
+            function (string $name): string { return $this->_request->getHeaderLine($name); }
+          )
+        );
+
+        $this->_twig->addFunction(
+          new \Twig\TwigFunction(
+            'cookie',
+            function (string $name, ?string $default = null): ?string {
+              $params = $this->_request->getCookieParams();
+
+              return $params[$name] ?? $default;
+            }
+          )
+        );
+
+        $this->_twig->addFunction(
+          new \Twig\TwigFunction(
+            'get',
+            function (string $name, ?string $default = null): null|string|array {
+              $params = $this->_request->getQueryParams();
+
+              return $params[$name] ?? $default;
+            }
+          )
+        );
+
+        $this->_twig->addFunction(
+          new \Twig\TwigFunction(
+            'post',
+            function (string $name, ?string $default = null): null|string|array {
+              $params = $this->_request->getParsedBody();
+
+              return $params[$name] ?? $default;
+            }
+          )
+        );
+
+        $this->_twig->addExtension(new \Twig\Extension\DebugExtension());
+      } else { $this->_twig = null; }
+    }
 
     private function ____cliHandle() {
       try {
@@ -144,9 +217,9 @@
 
         match ($match->getStatus()) {
           \League\Route\MatchStatus::Found => Route\Cli\ROUTER->dispatch($this->_request),
-          \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this, $match),
-          \League\Route\MatchStatus::MethodNotAllowed => $this->_handleMethodNotAllowed->invoke($this, $match),
-          \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this, $match),
+          \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this),
+          \League\Route\MatchStatus::MethodNotAllowed => $this->_handleMethodNotAllowed->invoke($this),
+          \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this),
         };
       } catch (\Throwable $th) {
         Logger::error(strval($th));
@@ -175,9 +248,9 @@
 
         $response = match ($match->getStatus()) {
           \League\Route\MatchStatus::Found => Route\Http\ROUTER->dispatch($this->_request),
-          \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this, $match),
-          \League\Route\MatchStatus::MethodNotAllowed => $this->_handleMethodNotAllowed->invoke($this, $match),
-          \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this, $match),
+          \League\Route\MatchStatus::NotFound => $this->_handleNotFound->invoke($this),
+          \League\Route\MatchStatus::MethodNotAllowed => $this->_handleMethodNotAllowed->invoke($this),
+          \League\Route\MatchStatus::ConditionNotMet => $this->_handleConditionNotMet->invoke($this),
         };
       } catch (\Throwable $th) {
         Logger::error(strval($th));
@@ -186,6 +259,12 @@
           $response = new \Laminas\Diactoros\Response\TextResponse(
             $th->getMessage(),
             ($th->status ?? \FFP\Enums\Response\Status::INTERNAL_SERVER_ERROR)->value,
+            $this->env['headers'] ?? array()
+          );
+        } else if ($th instanceof \Twig\Error\LoaderError) {
+          $response = new \Laminas\Diactoros\Response\TextResponse(
+            '',
+            \FFP\Enums\Response\Status::NOT_FOUND->value,
             $this->env['headers'] ?? array()
           );
         } else {

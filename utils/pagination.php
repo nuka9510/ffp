@@ -40,7 +40,7 @@
         'pages' => $this->_pages,
         'page' => $this->_page,
         'totRows' => $this->_totRows,
-        'stargPage' => $this->_stargPage,
+        'startPage' => $this->_startPage,
         'endPage' => $this->_endPage,
         default => null,
       };
