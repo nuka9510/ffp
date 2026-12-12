@@ -16,5 +16,5 @@ goto parse
 
 :run
 
-php-zts composer.phar dump-autoload
+frankenphp php-cli composer.phar dump-autoload
 frankenphp run --config Caddyfile --envfile %ENV%

@@ -21,6 +21,6 @@ RUN install-php-extensions \
   redis \
   memcached
 
-RUN php-zts composer.phar install --no-dev --optimize-autoloader --no-interaction --no-progress --prefer-dist
+RUN frankenphp php-cli composer.phar install --no-dev --optimize-autoloader --no-interaction --no-progress --prefer-dist
 
 ENTRYPOINT ["/bin/sh", "-c", "cron && exec ./run-server.sh --env=.env.prod"];

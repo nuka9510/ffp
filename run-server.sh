@@ -11,5 +11,5 @@ for i in "$@"; do
   esac
 done
 
-php-zts composer.phar dump-autoload
+frankenphp php-cli composer.phar dump-autoload
 frankenphp run --config Caddyfile --envfile "${ENV:-.env}"
